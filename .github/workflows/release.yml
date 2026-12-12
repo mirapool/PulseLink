@@ -1,0 +1,53 @@
+# Builds and tests a universal PulseLink.app on every push and pull request.
+# Pushing a tag like v1.0.0 also publishes a GitHub Release with the zipped app.
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Configure (universal, macOS 11+)
+        run: >
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+          -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Build app
+        run: |
+          VERSION=$(git describe --tags --always)
+          PULSELINK_VERSION="$VERSION" ./app/build_app.sh build
+          lipo -archs build/PulseLink.app/Contents/MacOS/PulseLink
+          ditto -c -k --keepParent build/PulseLink.app "PulseLink-$VERSION.zip"
+          echo "ZIP=PulseLink-$VERSION.zip" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PulseLink
+          path: ${{ env.ZIP }}
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "$ZIP" --title "PulseLink $GITHUB_REF_NAME" --generate-notes
