@@ -137,7 +137,7 @@ Reports from other DAWs and Link apps are welcome. A `--monitor` log of play, st
 Requirements: macOS 11+, Xcode command-line tools (`xcode-select --install`), CMake ≥ 3.16 (`brew install cmake`) and git.
 
 ```bash
-git clone --recurse-submodules https://github.com/Mirapool/PulseLink.git
+git clone --recurse-submodules https://github.com/mirapool/PulseLink.git
 ```
 
 ```bash
